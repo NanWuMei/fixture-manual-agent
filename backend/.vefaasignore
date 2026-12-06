@@ -1,0 +1,12 @@
+.venv/
+venv/
+data/
+__pycache__/
+*.pyc
+.env
+.pytest_cache/
+.vefaas/
+tests/
+.prod-env-tmp
+prod-env*.txt
+failed*.log

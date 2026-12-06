@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>夹具说明书生成 - 阶段1验收界面</title>
+<style>
+  body { font-family: "Microsoft YaHei", sans-serif; margin: 0; background: #f5f6fa; color: #222; }
+  header { background: #2d3e50; color: #fff; padding: 12px 20px; font-size: 18px; }
+  main { display: flex; gap: 16px; padding: 16px; }
+  section { background: #fff; border-radius: 8px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  #left { width: 320px; flex-shrink: 0; }
+  #right { flex: 1; min-width: 0; }
+  h3 { margin: 12px 0 8px; font-size: 15px; }
+  button { background: #2d8cf0; color: #fff; border: none; border-radius: 4px; padding: 6px 14px; cursor: pointer; margin: 4px 4px 4px 0; }
+  button:disabled { background: #aaa; cursor: not-allowed; }
+  button.small { padding: 2px 8px; font-size: 12px; }
+  button.gray { background: #888; }
+  input[type=text], textarea, select { width: 100%; box-sizing: border-box; border: 1px solid #ccc; border-radius: 4px; padding: 6px; margin: 4px 0; }
+  #drop { border: 2px dashed #999; border-radius: 6px; padding: 18px; text-align: center; color: #666; cursor: pointer; }
+  .doc-item { padding: 6px 4px; border-bottom: 1px solid #eee; font-size: 13px; display: flex; justify-content: space-between; }
+  .status-ok { color: #19be6b; } .status-bad { color: #ed4014; } .status-wait { color: #ff9900; }
+  .card { border: 1px solid #e0e0e0; border-radius: 6px; padding: 10px; margin: 8px 0; cursor: pointer; }
+  .card:hover { background: #f0f7ff; }
+  .outline-row { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+  .outline-row input { flex: 1; }
+  .ch-tab { display: inline-block; padding: 4px 10px; border: 1px solid #ccc; border-radius: 4px; margin: 2px; cursor: pointer; font-size: 13px; }
+  .ch-tab.active { background: #2d8cf0; color: #fff; }
+  .src { background: #fff3cd; cursor: pointer; padding: 0 2px; border-bottom: 1px dashed #d4a017; }
+  #tooltip { position: fixed; background: #fff; border: 1px solid #d4a017; border-radius: 6px; padding: 10px; max-width: 420px; font-size: 12px; box-shadow: 0 2px 10px rgba(0,0,0,.2); display: none; z-index: 99; }
+  #tooltip .srcname { color: #2d8cf0; font-weight: bold; }
+  #progress { background: #f0f0f0; border-radius: 4px; padding: 8px; margin: 8px 0; font-size: 13px; min-height: 18px; }
+  #content { white-space: pre-wrap; line-height: 1.9; font-size: 14px; border: 1px solid #eee; border-radius: 6px; padding: 16px; min-height: 200px; }
+  table { border-collapse: collapse; width: 100%; font-size: 12px; }
+  td, th { border: 1px solid #ddd; padding: 4px 6px; text-align: left; }
+  .err { color: #ed4014; font-size: 13px; margin: 6px 0; }
+</style>
+</head>
+<body>
+<header>机械夹具说明书生成 Agent · 阶段1 验收界面</header>
+<main>
+  <div id="left">
+    <section>
+      <h3>① 知识库文档</h3>
+      <div id="drop">点击或拖拽上传（PDF / Word / Markdown）</div>
+      <input type="file" id="fileInput" multiple accept=".pdf,.docx,.md" style="display:none">
+      <div id="docList"></div>
+      <h3>② 说明书</h3>
+      <button onclick="reportEvent(1001)">+ 创建新说明书</button>
+      <div id="manualList"></div>
+    </section>
+  </div>
+  <div id="right">
+    <section>
+      <div id="createBox" style="display:none">
+        <h3>描述需求（一句话：零件名称、工序、技术要求）</h3>
+        <textarea id="demand" rows="3" placeholder="例如：拨叉831003 钻Φ22花键底孔工序的专用夹具说明书"></textarea>
+        <input type="number" id="targetWords" placeholder="目标总字数（默认12000）" value="12000">
+        <button onclick="createManual()">创建</button>
+      </div>
+
+      <div id="manualBox" style="display:none">
+        <h3 id="mTitle"></h3>
+        <div>状态：<b id="mStatus"></b> <span id="mError" class="err"></span></div>
+        <div id="truthBox"></div>
+        <div id="outlineBox"></div>
+        <div id="progress"></div>
+        <button id="btnOutline" onclick="genOutline()">生成大纲</button>
+        <button id="btnConfirm" onclick="confirmOutline()" style="display:none">确认大纲并生成全文</button>
+        <button id="btnOptimize" onclick="optimizeAll()" style="display:none">全文优化</button>
+        <button id="btnExport" onclick="exportDocx()" style="display:none">导出 .docx</button>
+        <div id="chaptersTabs" style="margin-top:10px"></div>
+        <div id="content"></div>
+        <div id="auditBox"></div>
+      </div>
+    </section>
+    <section style="margin-top:16px">
+      <h3>埋点事件（验收）</h3>
+      <button class="small gray" onclick="loadEvents()">刷新事件表</button>
+      <table id="eventTable"><tr><th>ID</th><th>事件</th><th>DocID</th><th>载荷</th><th>时间</th></tr></table>
+    </section>
+  </div>
+</main>
+<div id="tooltip"></div>
+
+<script>
+const API = '/api/v1';
+let currentManual = null, outline = [], editing = false;
+
+async function req(path, opts={}) {
+  const r = await fetch(API + path, opts);
+  const ct = r.headers.get('content-type') || '';
+  const data = ct.includes('json') ? await r.json() : await r.text();
+  if (!r.ok) { alert((data.error && data.error.message) || data); throw new Error(r.status); }
+  return data;
+}
+
+/* ---------- 文档 ---------- */
+const drop = document.getElementById('drop'), fi = document.getElementById('fileInput');
+drop.onclick = () => fi.click();
+drop.ondragover = e => { e.preventDefault(); drop.style.borderColor = '#2d8cf0'; };
+drop.ondrop = async e => { e.preventDefault(); drop.style.borderColor = '#999'; await upload(e.dataTransfer.files); };
+fi.onchange = async () => { await upload(fi.files); fi.value=''; };
+
+async function upload(files) {
+  const fd = new FormData();
+  for (const f of files) fd.append('files', f);
+  try { await req('/documents', {method:'POST', body: fd}); } catch(e) {}
+  refreshDocs(); setTimeout(refreshDocs, 2000); setTimeout(refreshDocs, 6000);
+}
+
+async function refreshDocs() {
+  const d = await req('/documents');
+  document.getElementById('docList').innerHTML = d.documents.map(x =>
+    `<div class="doc-item"><span>${x.filename}${x.is_preset?' <span class="status-ok">[预置]</span>':''}</span>
+     <span class="${x.status==='parsed'?'status-ok':x.status==='failed'?'status-bad':'status-wait'}">
+     ${x.status==='parsed'?'可用':x.status==='failed'?'失败':'处理中…'}</span></div>` +
+    (x.error_msg ? `<div class="err">${x.error_msg}</div>` : '')
+  ).join('') || '<div style="color:#999;font-size:13px">暂无文档</div>';
+}
+
+/* ---------- 说明书 ---------- */
+async function loadManuals() {
+  const d = await req('/manuals');
+  document.getElementById('manualList').innerHTML = d.manuals.map(m =>
+    `<div class="card" onclick="openManual(${m.id})"><b>${m.title}</b><br>
+     <span style="font-size:12px;color:#888">${m.status} · ${m.chapter_count}章 · ${(m.created_at||'').slice(0,19)}</span></div>`
+  ).join('') || '<div style="color:#999;font-size:13px">暂无说明书，点击上方创建</div>';
+}
+
+async function reportEvent(id, payload={}) {
+  if (id === 1001) { document.getElementById('createBox').style.display='block'; return; }
+  await req('/events', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({event_id:id, doc_id: currentManual?.id, payload})});
+}
+
+async function createManual() {
+  const demand = document.getElementById('demand').value.trim();
+  if (!demand) return alert('请输入需求描述');
+  const m = await req('/manuals', {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({demand_text: demand, target_words: +document.getElementById('targetWords').value || 12000})});
+  document.getElementById('createBox').style.display='none';
+  await loadManuals();
+  openManual(m.id);
+}
+
+async function openManual(id) {
+  currentManual = await req('/manuals/' + id);
+  document.getElementById('manualBox').style.display='block';
+  renderManual();
+}
+
+function renderManual() {
+  const m = currentManual;
+  document.getElementById('mTitle').textContent = m.title;
+  document.getElementById('mStatus').textContent = m.status;
+  document.getElementById('mError').textContent = m.error_msg || '';
+  document.getElementById('truthBox').innerHTML = m.truth_base && Object.keys(m.truth_base).length
+    ? `<h3>Truth Base（事实基座）</h3><pre style="background:#f7f7f7;padding:8px;border-radius:4px;font-size:12px">${JSON.stringify(m.truth_base, null, 1)}</pre>` : '';
+  outline = m.outline || [];
+  renderOutline();
+  renderChapters();
+  const hasContent = m.chapters && m.chapters.some(c => c.content);
+  document.getElementById('btnOptimize').style.display = (m.status==='completed') ? '' : 'none';
+  document.getElementById('btnExport').style.display = hasContent ? '' : 'none';
+  document.getElementById('btnConfirm').style.display = outline.length && m.status!=='generating' ? '' : 'none';
+}
+
+function renderOutline() {
+  const box = document.getElementById('outlineBox');
+  if (!outline.length) { box.innerHTML = ''; return; }
+  box.innerHTML = '<h3>大纲（可编辑）</h3>' + outline.map((ch, i) =>
+    `<div class="outline-row">
+       <button class="small gray" onclick="moveCh(${i},-1)">↑</button>
+       <button class="small gray" onclick="moveCh(${i},1)">↓</button>
+       <input type="text" value="${esc(ch.title)}" onchange="outline[${i}].title=this.value">
+       <input type="number" value="${ch.suggested_words||0}" style="width:70px" onchange="outline[${i}].suggested_words=+this.value" title="建议字数">
+       <button class="small gray" onclick="delCh(${i})">删</button>
+     </div>`).join('') +
+    '<button class="small" onclick="addCh()">+ 添加章节</button> <button class="small gray" onclick="saveOutline(false)">保存大纲</button>';
+}
+
+function esc(s){ return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'); }
+function moveCh(i, d){ const j=i+d; if(j<0||j>=outline.length) return; [outline[i],outline[j]]=[outline[j],outline[i]]; renderOutline(); saveOutline(false); }
+function delCh(i){ outline.splice(i,1); renderOutline(); saveOutline(false); }
+function addCh(){ outline.push({chapter_id: outline.length+1, title:'新章节', suggested_words:800, key_points:[], data_source:'general_knowledge'}); renderOutline(); }
+
+async function saveOutline(notify=true) {
+  await req('/manuals/' + currentManual.id + '/outline', {method:'PUT', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({outline, truth_base: currentManual.truth_base||{}, terminology: currentManual.terminology||[]})});
+  if (notify) alert('已保存');
+  await openManual(currentManual.id);
+}
+
+/* ---------- SSE ---------- */
+async function sse(path, onEvent) {
+  const resp = await fetch(API + path, {method:'POST'});
+  if (!resp.ok || !resp.body) { alert('请求失败：' + resp.status); return null; }
+  const reader = resp.body.getReader();
+  const dec = new TextDecoder();
+  let buf = '';
+  while (true) {
+    const {done, value} = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, {stream:true});
+    let idx;
+    while ((idx = buf.indexOf('\n\n')) >= 0) {
+      const frame = buf.slice(0, idx); buf = buf.slice(idx+2);
+      const ev = (frame.match(/^event: (.+)$/m)||[])[1];
+      const data = (frame.match(/^data: (.+)$/m)||[])[1];
+      if (ev && data) { try { const r = await onEvent(ev, JSON.parse(data)); if (r === false) return null; } catch(e){} }
+    }
+  }
+  return null;
+}
+
+async function genOutline() {
+  document.getElementById('progress').textContent = '大纲生成中…';
+  await sse('/manuals/' + currentManual.id + '/outline', async (ev, d) => {
+    if (ev === 'done') {
+      outline = d.outline;
+      document.getElementById('progress').textContent = `大纲生成完成（${d.generation_ms}ms，${d.outline.length}章）`;
+      currentManual.truth_base = d.truth_base_init;
+      currentManual.terminology = d.global_terminology;
+      await saveOutline(false);
+      renderOutline();
+    } else if (ev === 'error') {
+      document.getElementById('progress').textContent = '大纲生成失败：' + d.error.message;
+    }
+  });
+  await openManual(currentManual.id);
+}
+
+async function confirmOutline() {
+  await saveOutline(false);
+  document.getElementById('progress').textContent = '开始生成全文…';
+  await sse('/manuals/' + currentManual.id + '/generate', async (ev, d) => {
+    if (ev === 'progress') {
+      document.getElementById('progress').textContent =
+        `正在生成：第${d.chapter_index}章 ${d.chapter_title} …（${d.stage}）`;
+      if (d.stage === 'done') await openManual(currentManual.id);
+    } else if (ev === 'done') {
+      document.getElementById('progress').textContent = `全文生成完成，总耗时 ${(d.total_ms/1000).toFixed(1)}s`;
+      await openManual(currentManual.id);
+    } else if (ev === 'error') {
+      document.getElementById('progress').textContent = '生成失败：' + d.error.message;
+      await openManual(currentManual.id);
+    }
+  });
+}
+
+async function optimizeAll() {
+  document.getElementById('progress').textContent = '全文优化中…';
+  await sse('/manuals/' + currentManual.id + '/optimize', async (ev, d) => {
+    if (ev === 'progress') document.getElementById('progress').textContent = `正在优化：第${d.chapter_index}章 ${d.chapter_title}`;
+    if (ev === 'done') { document.getElementById('progress').textContent = `优化完成（${(d.total_ms/1000).toFixed(1)}s）`; await openManual(currentManual.id); }
+    if (ev === 'error') document.getElementById('progress').textContent = '优化失败：' + d.error.message;
+  });
+}
+
+async function exportDocx() {
+  await reportEvent(1202, {FeedbackScore: 1});
+  const resp = await fetch(API + '/manuals/' + currentManual.id + '/export', {method:'POST'});
+  if (!resp.ok) { alert('导出失败'); return; }
+  const blob = await resp.blob();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = currentManual.title + '.docx';
+  a.click();
+}
+
+/* ---------- 章节渲染 + 溯源 ---------- */
+let activeChapter = null;
+function renderChapters() {
+  const m = currentManual;
+  const tabs = document.getElementById('chaptersTabs');
+  if (!m.chapters || !m.chapters.length) { tabs.innerHTML=''; document.getElementById('content').innerHTML=''; return; }
+  tabs.innerHTML = m.chapters.map(c =>
+    `<span class="ch-tab ${activeChapter===c.id?'active':''}" onclick="showChapter(${c.id})">第${c.index}章 ${esc(c.title)}${c.status==='done'?'':'('+c.status+')'}</span>`).join('');
+  if (!activeChapter || !m.chapters.find(c=>c.id===activeChapter)) activeChapter = m.chapters[0].id;
+  showChapter(activeChapter);
+}
+
+function showChapter(id) {
+  activeChapter = id;
+  const c = currentManual.chapters.find(x=>x.id===id);
+  document.querySelectorAll('.ch-tab').forEach(t=>t.classList.remove('active'));
+  renderChapters0(c);
+  const audit = document.getElementById('auditBox');
+  if (c.audit_report && c.audit_report.audit_details && c.audit_report.audit_details.length) {
+    audit.innerHTML = '<h3>审计报告</h3>' + c.audit_report.audit_details.map(d =>
+      `<div style="font-size:12px;margin:2px 0"><b style="color:${d.severity==='CRITICAL'?'#ed4014':d.severity==='WARNING'?'#ff9900':'#999'}">[${d.severity}]</b>
+       ${esc(d.type)}：${esc(d.error_segment)} → ${esc(d.fix_suggestion||'')}</div>`).join('');
+  } else audit.innerHTML = '';
+}
+
+function renderChapters0(c) {
+  const el = document.getElementById('content');
+  if (!c || !c.content) { el.innerHTML = '<span style="color:#999">（无内容）</span>'; return; }
+  const smap = c.source_map || [];
+  let html = esc(c.content);
+  for (const item of smap) {
+    const re = new RegExp(esc(item.sentence).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g');
+    html = html.replace(re, `<span class="src" data-s="${esc(item.sentence)}">${esc(item.sentence)}</span>`);
+  }
+  el.innerHTML = html;
+  el.querySelectorAll('.src').forEach(sp => {
+    sp.onclick = () => showTooltip(sp);
+  });
+}
+
+const tooltip = document.getElementById('tooltip');
+function showTooltip(sp) {
+  const c = currentManual.chapters.find(x=>x.id===activeChapter);
+  const item = (c.source_map||[]).find(i=>i.sentence===sp.dataset.s);
+  if (!item) return;
+  tooltip.innerHTML = item.refs.map(r =>
+    `<div style="margin-bottom:8px"><div class="srcname">来源: [${esc(r.source)}${r.page?`, 第${r.page}页`:''}]</div>
+     <div style="color:#555">原文：${esc(r.excerpt||'')}</div></div>`).join('');
+  tooltip.style.display = 'block';
+  const rect = sp.getBoundingClientRect();
+  tooltip.style.left = Math.min(rect.left, window.innerWidth-440) + 'px';
+  tooltip.style.top = (rect.bottom + 6) + 'px';
+}
+document.addEventListener('click', e => { if (!e.target.classList.contains('src')) tooltip.style.display='none'; });
+
+/* ---------- 事件表 ---------- */
+async function loadEvents() {
+  const d = await req('/events');
+  document.getElementById('eventTable').innerHTML =
+    '<tr><th>ID</th><th>事件</th><th>DocID</th><th>载荷</th><th>时间</th></tr>' +
+    d.events.map(e => `<tr><td>${e.id}</td><td>${e.event_id}</td><td>${e.doc_id||''}</td>
+      <td>${esc(JSON.stringify(e.payload))}</td><td>${(e.created_at||'').slice(0,19)}</td></tr>`).join('');
+}
+
+refreshDocs(); loadManuals(); loadEvents();
+setInterval(() => { refreshDocs(); if (currentManual && ['generating','parsing'].includes(currentManual.status)) openManual(currentManual.id); }, 8000);
+</script>
+</body>
+</html>

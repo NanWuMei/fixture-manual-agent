@@ -1,0 +1,721 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --color-primary: 45 140 240; /* #2d8cf0 */
+  --color-surface: 247 248 250;
+  --color-ink: 34 34 34;
+  --radius-card: 0.75rem;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  @apply bg-surface text-ink antialiased;
+  font-family:
+    "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+/* 语义化组件类 */
+@layer components {
+  .card {
+    @apply rounded-xl bg-white shadow-sm border border-gray-100;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-1 rounded-lg px-4 py-2 text-sm font-medium
+      transition-colors disabled:opacity-50 disabled:cursor-not-allowed min-h-[44px];
+  }
+  .btn-primary {
+    @apply btn bg-primary text-white hover:opacity-90;
+  }
+  .btn-ghost {
+    @apply btn border border-primary text-primary bg-white hover:bg-blue-50;
+  }
+  .btn-plain {
+    @apply btn border border-gray-300 text-gray-600 bg-white hover:bg-gray-50;
+  }
+  .input {
+    @apply w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none
+      focus:border-primary focus:ring-2 focus:ring-primary/20 min-h-[44px];
+  }
+  .label {
+    @apply mb-1 block text-sm font-medium text-gray-700;
+  }
+}
+
+/* ---------- 运行架构（HarnessArchitecture，与「运行架构.html」一致） ---------- */
+.ha-root {
+  padding: 14px 16px 12px;
+}
+.ha-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.ha-head-txt {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ha-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #1f2937;
+}
+.ha-sub {
+  font-size: 11px;
+  color: #9aa7bb;
+}
+.ha-play {
+  appearance: none;
+  margin-left: auto;
+  border: 1px solid #bfdbfe;
+  background: #fff;
+  color: #2563eb;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s;
+  font-family: inherit;
+  min-height: 0;
+}
+.ha-play:hover {
+  background: #dbeafe;
+}
+.ha-play.playing {
+  background: #2563eb;
+  color: #fff;
+  border-color: #2563eb;
+}
+
+/* 视口 + 自适应缩放 */
+.ha-viewport {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.ha-scaler {
+  position: relative;
+  margin: 0 auto;
+}
+.ha-stage {
+  position: relative;
+  width: 1000px;
+  height: 1192px;
+  transform-origin: top left;
+  background: #ffffff;
+  border: 1px solid #e9eef7;
+  border-radius: 20px;
+  padding: 0;
+}
+
+/* 连线 */
+.ha-wires {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
+}
+.ha-wire {
+  fill: none;
+  stroke: #2b62e8;
+  stroke-width: 1.9;
+  stroke-linecap: square;
+  stroke-linejoin: miter;
+}
+.ha-wire.orange {
+  stroke: #d97706;
+}
+.ha-wire.green {
+  stroke: #14b8a6;
+}
+.ha-wire.dash {
+  stroke-dasharray: 6 5;
+}
+@keyframes ha-dashmove {
+  to {
+    stroke-dashoffset: -26;
+  }
+}
+.ha-wire.flow {
+  stroke-dasharray: 7 6;
+  animation: ha-dashmove 0.8s linear infinite;
+}
+.ha-wlabel {
+  font-size: 10.5px;
+  fill: #5b6b83;
+  font-weight: 600;
+}
+.ha-wlabel.branch {
+  fill: #d97706;
+}
+
+/* 宿主虚线框 */
+.ha-harness {
+  position: absolute;
+  z-index: 0;
+  left: 8px;
+  top: 6px;
+  width: 984px;
+  height: 1178px;
+  border: 1.5px solid #c7d4ea;
+  border-radius: 20px;
+  background: #fbfcff;
+}
+.ha-h-title {
+  position: absolute;
+  left: 18px;
+  top: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #1d4ed8;
+  letter-spacing: 0.02em;
+}
+
+/* 前端四步主线 */
+.ha-band-fe {
+  position: absolute;
+  z-index: 3;
+  left: 24px;
+  top: 30px;
+  width: 952px;
+  height: 112px;
+  background: #eff5ff;
+  border: 1px solid #d6e4ff;
+  border-radius: 16px;
+  padding: 8px 12px;
+}
+.ha-fe-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #1d4ed8;
+  margin-bottom: 6px;
+}
+.ha-steps {
+  display: flex;
+  align-items: stretch;
+}
+.ha-step {
+  flex: 1;
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  background: #fff;
+  border: 1px solid #e2e8f2;
+  border-radius: 11px;
+  padding: 6px 10px 8px;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  transition: all 0.3s;
+}
+.ha-step .ha-n {
+  font-size: 9px;
+  font-weight: 700;
+  color: #a3b2c7;
+  letter-spacing: 0.08em;
+}
+.ha-step .ha-t {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.2;
+}
+.ha-step .ha-d {
+  font-size: 9px;
+  color: #8494ab;
+  line-height: 1.4;
+}
+.ha-step.active {
+  border-color: #2563eb;
+  background: #fff;
+  box-shadow: 0 6px 18px rgba(37, 99, 235, 0.24);
+  transform: translateY(-1px);
+}
+.ha-step.active .ha-n {
+  color: #2563eb;
+}
+.ha-step.active .ha-t {
+  color: #1d4ed8;
+}
+.ha-step.dim {
+  opacity: 0.2;
+}
+.ha-step-arrow {
+  width: 24px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #c3d0e4;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+/* 主干循环节点 */
+.ha-node {
+  position: absolute;
+  z-index: 2;
+  background: #fff;
+  border: 1px solid #e2e8f2;
+  border-radius: 14px;
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+  text-align: center;
+}
+.ha-node .ha-code {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: #2563eb;
+}
+.ha-node .ha-t {
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.25;
+}
+.ha-node .ha-s {
+  font-size: 10px;
+  color: #8494ab;
+  line-height: 1.4;
+}
+.ha-node.ask {
+  border-color: #2563eb;
+  background: #eff5ff;
+}
+.ha-node.llm {
+  border-color: #2563eb;
+  background: #eff5ff;
+}
+.ha-node.msgs {
+  border: 1.5px dashed #94a3b8;
+  background: #f8fafc;
+}
+.ha-node.done {
+  border-color: #16a34a;
+  background: #f0fdf4;
+}
+.ha-node.done .ha-t {
+  color: #15803d;
+}
+.ha-node.done.on {
+  box-shadow: 0 4px 14px rgba(22, 163, 74, 0.25);
+}
+
+@keyframes ha-nodeflash {
+  0% {
+    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.34);
+    border-color: #2563eb;
+  }
+  100% {
+    box-shadow: 0 0 0 9px rgba(37, 99, 235, 0);
+    border-color: #2563eb;
+  }
+}
+.ha-node.flash,
+.ha-diamond.flash {
+  animation: ha-nodeflash 0.65s ease-out;
+}
+
+/* 菱形判断 */
+.ha-diamond {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff7ed;
+  border: 1.5px solid #d97706;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+.ha-diamond .ha-inner {
+  text-align: center;
+  padding: 0 22px;
+}
+.ha-diamond .ha-t {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #b45309;
+  line-height: 1.3;
+}
+.ha-diamond .ha-s {
+  font-size: 9.5px;
+  color: #d97706;
+  margin-top: 2px;
+}
+
+/* S3 权限 */
+.ha-box-perm {
+  position: absolute;
+  z-index: 2;
+  left: 110px;
+  top: 480px;
+  width: 780px;
+  height: 96px;
+  border: 1.5px dashed #ef4444;
+  background: #fff7f7;
+  border-radius: 16px;
+  padding: 8px 12px;
+  transition: all 0.3s;
+}
+.ha-box-perm.on {
+  border-color: #ef4444;
+  background: #fff7f7;
+}
+.ha-b-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: #dc2626;
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+.ha-permgrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 5px;
+}
+.ha-gate {
+  background: #fff;
+  border: 1px solid #fecaca;
+  border-radius: 9px;
+  padding: 3px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  transition: all 0.3s;
+}
+.ha-gate .ha-gn {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #dc2626;
+}
+.ha-gate .ha-gt {
+  font-size: 9.5px;
+  color: #334155;
+  line-height: 1.3;
+}
+.ha-gate.g2,
+.ha-gate.g3 {
+  border-color: #fde68a;
+}
+.ha-gate.g2 .ha-gn,
+.ha-gate.g3 .ha-gn {
+  color: #b45309;
+}
+.ha-gate.pass {
+  border-color: #bbf7d0;
+  background: #f2fdf7;
+}
+.ha-gate.pass .ha-gn {
+  color: #15803d;
+}
+.ha-gate.hit {
+  border-color: #f59e0b;
+  background: #fffbeb;
+  box-shadow: 0 4px 14px rgba(245, 158, 11, 0.24);
+}
+.ha-gate.hit .ha-gn {
+  color: #b45309;
+}
+.ha-perm-res {
+  margin-top: 4px;
+  font-size: 9.5px;
+  color: #64748b;
+  transition: color 0.3s;
+}
+.ha-perm-res b {
+  color: #b45309;
+}
+.ha-perm-res.ok b {
+  color: #15803d;
+}
+
+/* S2 工具池 */
+.ha-toolpool {
+  position: absolute;
+  z-index: 2;
+  left: 52px;
+  top: 588px;
+  width: 896px;
+  height: 404px;
+  border: 1.5px dashed #6366f1;
+  background: #f7f7ff;
+  border-radius: 16px;
+  padding: 12px;
+  transition: all 0.3s;
+}
+.ha-toolpool.on {
+  border-color: #6366f1;
+}
+.ha-toolpool .ha-b-title {
+  color: #4f46e5;
+}
+.ha-mhead,
+.ha-mrow {
+  display: grid;
+  grid-template-columns: 326px repeat(4, 1fr);
+  align-items: center;
+}
+.ha-mhead {
+  border-bottom: 1.5px solid #dfe6f2;
+}
+.ha-mhead div {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #7a889e;
+  text-align: center;
+  padding: 4px 0;
+}
+.ha-mhead .ha-mname {
+  text-align: left;
+  padding-left: 2px;
+}
+.ha-mhead .ha-mch {
+  margin: 0 3px;
+  border-radius: 6px;
+  transition: all 0.3s;
+}
+.ha-mhead .ha-mch.on {
+  background: #e0e7ff;
+  color: #4338ca;
+}
+.ha-mrow {
+  height: 32px;
+  border-bottom: 1px dashed #e9edf7;
+  transition: all 0.3s;
+}
+.ha-mrow:last-of-type {
+  border-bottom: none;
+}
+.ha-mrow.dim {
+  opacity: 0.2;
+}
+.ha-tn .ha-b {
+  font-size: 11px;
+  font-weight: 700;
+  color: #0f172a;
+  display: inline-block;
+}
+.ha-tn .ha-b em {
+  font-style: normal;
+  font-weight: 600;
+  color: #8fa8cf;
+  margin-left: 5px;
+  font-size: 10px;
+}
+.ha-tn .ha-s {
+  display: block;
+  font-size: 9px;
+  color: #94a3b8;
+  line-height: 1.2;
+  margin-top: 1px;
+}
+.ha-reuse {
+  font-size: 8px;
+  font-weight: 700;
+  color: #4f46e5;
+  background: #eef0ff;
+  border: 1px solid #dfe3ff;
+  border-radius: 4px;
+  padding: 0 4px;
+  margin-left: 6px;
+}
+.ha-cell {
+  display: flex;
+  justify-content: center;
+}
+.ha-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #e6ecf6;
+  transition: background 0.3s;
+}
+.ha-dot.fill {
+  background: #a4c0ee;
+}
+.ha-dot.on {
+  background: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
+}
+.ha-mfoot {
+  font-size: 9.5px;
+  color: #7a889e;
+  margin-top: 6px;
+}
+
+/* S10 任务链 */
+.ha-box-s10 {
+  position: absolute;
+  z-index: 2;
+  left: 52px;
+  top: 1026px;
+  width: 896px;
+  height: 146px;
+  border: 1.5px dashed #14b8a6;
+  border-radius: 16px;
+  background: #f6fdfb;
+  padding: 12px 14px;
+  transition: all 0.3s;
+}
+.ha-box-s10.on {
+  border-color: #14b8a6;
+}
+.ha-s10-title {
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #0f766e;
+}
+.ha-tchain {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-top: 6px;
+}
+.ha-tcard {
+  background: #fff;
+  border: 1px solid #d7efe9;
+  border-radius: 10px;
+  padding: 5px 9px;
+  position: relative;
+  transition: all 0.35s;
+}
+.ha-tcard .ha-tl {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.ha-tcard .ha-tid {
+  font-size: 8.5px;
+  font-weight: 700;
+  color: #0f766e;
+  background: #e6fbf5;
+  border-radius: 4px;
+  padding: 0 4px;
+}
+.ha-tcard b {
+  font-size: 11px;
+  font-weight: 700;
+  color: #0f172a;
+}
+.ha-tcard .ha-tm {
+  font-size: 8.5px;
+  color: #94a3b8;
+  margin-top: 2px;
+  line-height: 1.3;
+}
+.ha-tstate {
+  position: absolute;
+  right: 8px;
+  top: 5px;
+  font-size: 8px;
+  font-weight: 700;
+  border-radius: 4px;
+  padding: 1px 5px;
+  transition: all 0.3s;
+}
+.ha-tstate.pending {
+  background: #f1f5f9;
+  color: #94a3b8;
+}
+.ha-tstate.run {
+  background: #eff5ff;
+  color: #2563eb;
+}
+.ha-tstate.done {
+  background: #f0fdf4;
+  color: #16a34a;
+}
+.ha-tcard.cur {
+  border-color: #2563eb;
+  background: #f6faff;
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.2);
+}
+.ha-tcard.done {
+  border-color: #bbf7d0;
+  background: #f7fefb;
+}
+.ha-s10grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+  margin-top: 8px;
+}
+.ha-ttool {
+  background: #fff;
+  border: 1px solid #d7efe9;
+  border-radius: 9px;
+  padding: 5px 8px;
+  transition: all 0.3s;
+}
+.ha-ttool b {
+  font-size: 10.5px;
+  display: block;
+  color: #0f172a;
+}
+.ha-ttool span {
+  font-size: 8.5px;
+  color: #8494ab;
+  line-height: 1.3;
+}
+.ha-ttool.on {
+  border-color: #14b8a6;
+  background: #effcf8;
+  box-shadow: 0 4px 12px rgba(20, 184, 166, 0.22);
+  transform: translateY(-1px);
+}
+
+/* 底部场景说明 */
+.ha-readout {
+  margin-top: 10px;
+  border-top: 1px solid #eef2f8;
+  padding-top: 10px;
+}
+.ha-path {
+  margin: 0;
+  font-size: 12.5px;
+  color: #3c4a5e;
+  line-height: 1.9;
+}
+.ha-step-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  background: #1d4ed8;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  margin-right: 8px;
+}
+.ha-path-note {
+  color: #7a889e;
+  font-size: 12px;
+}
